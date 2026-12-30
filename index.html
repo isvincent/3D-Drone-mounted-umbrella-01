@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>無人機傘 3D 概念城市</title>
+<meta name="claude:search" content="無人機傘 3D 互動展示：一把會自動起飛、在頭上盤旋、雨停後自動歸位的概念雨傘。可拖曳旋轉的雨天街景、十二個使用情境、可拆解構造館、儀表板、天氣操控與台灣中文語音導覽。Interactive 3D drone umbrella city simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="無人機傘互動 3D 概念展示：十二個使用情境、可拆解的構造館、即時儀表板與台灣中文語音導覽。">
+<meta name="theme-color" content="#f2542d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta property="og:title" content="無人機傘 3D 概念城市"><meta property="og:description" content="不用手拿的傘，會自己飛來。十二個互動 3D 情境與台灣中文語音導覽。"><meta property="og:url" content="https://isvincent.github.io/3D-Drone-mounted-umbrella-01/"><meta property="og:type" content="website"><meta property="og:image" content="https://isvincent.github.io/3D-Drone-mounted-umbrella-01/icons/share.jpg">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="無人機傘">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","orbit":"./vendor/OrbitControls.js","rbox":"./vendor/RoundedBoxGeometry.js","bgu":"./vendor/BufferGeometryUtils.js","rapier":"./vendor/rapier.js","gsap":"./js/gsap-shim.js"}}</script>
+</head>
+<body class="intro">
+<canvas id="view" tabindex="0" aria-label="無人機傘街區的 3D 場景，可拖曳旋轉與縮放"></canvas>
+
+<div id="load"><h1>無人機傘</h1><p>正在搭建街道、人物與天氣…</p><div></div></div>
+
+<section id="start" hidden>
+  <h1>不用手拿的傘，<br>會自己飛來。</h1>
+  <p>下雨時從背包升起，在頭上盤旋；雨停後甩乾水珠，自己收好。走進晴川街，看看它怎麼陪人度過十二種日常，也可以把它一件一件拆開來研究。</p>
+  <div><button id="s-tour" class="go">開始語音導覽</button><button id="s-free">自由探索</button></div>
+</section>
+
+<header id="hud" aria-live="off">
+  <div class="st"><b data-v="state">收納待命</b><span data-v="why"></span></div>
+  <div class="n"><span>電量</span><b data-v="bat"></b></div>
+  <div class="n"><span>雨量 mm/h</span><b data-v="rain"></b></div>
+  <div class="n"><span>風速 m/s</span><b data-v="wind"></b></div>
+</header>
+
+<div id="side">
+  <button id="home" title="回到全景（H）">全景</button>
+  <button id="b-voice" title="語音導覽開關">語音</button>
+  <button id="b-sound" title="環境音效開關">音效</button>
+  <button id="install" hidden>安裝</button>
+</div>
+
+<div id="bub" hidden></div>
+<div id="info" role="status" hidden><b></b><span></span></div>
+
+<div id="legend" hidden><b>感測透視</b><span><i style="background:#ff5a34"></i>近距離障礙</span><span><i style="background:#ffd24a"></i>障礙物、目標點</span><span><i style="background:#4fd8c0"></i>乾燥區、推力</span><span><i style="background:#fff"></i>風的流線、重力</span></div>
+<button id="update" class="go" hidden>有新版本，點此更新</button>
+
+<aside id="talk" hidden aria-live="polite"><header><b></b></header><p></p><nav></nav></aside>
+
+<aside id="cap" hidden aria-live="polite">
+  <div class="bar"><i></i></div>
+  <header><b></b><small></small></header>
+  <p></p>
+  <nav><button id="prev">上一段</button><button id="pp">暫停</button><button id="next">下一段</button><button id="stop">結束</button></nav>
+</aside>
+
+<main id="sheet">
+  <button id="close" aria-label="收起面板">收起</button>
+
+  <section class="pane" id="p-scene" hidden>
+    <h2>使用情境</h2><p>選一個情境，場景、天氣和語音會自動配合演出。</p>
+    <div id="list"></div>
+  </section>
+
+  <section class="pane" id="p-dash" hidden>
+    <h2>即時儀表板</h2>
+    <div class="two"><figure><canvas id="c-att"></canvas><figcaption>姿態儀　傾角 <b data-v="tilt"></b>°</figcaption></figure><figure><canvas id="c-wind"></canvas><figcaption>風向盤　箭頭指下風</figcaption></figure></div>
+    <dl class="big"><div><dt data-v="covl">遮雨率</dt><dd><b data-v="cov"></b>%</dd></div><div><dt>功率</dt><dd><b data-v="pw"></b> W</dd></div><div><dt>可飛時間</dt><dd><b data-v="min"></b> 分</dd></div></dl>
+    <canvas id="c-line"></canvas><p class="key"><i style="background:#1f7a6c"></i>遮蔽率 0–100%<i style="background:#e4481f"></i>功率 0–300 W</p>
+    <h3>飛或不飛，怎麼決定</h3><ul id="rules"></ul>
+    <h3>旋翼轉速（rpm）</h3><canvas id="c-rot"></canvas>
+    <dl class="sm"><div><dt>機身離地</dt><dd><b data-v="alt"></b> m</dd></div><div><dt>傘面直徑</dt><dd><b data-v="dia"></b> cm</dd></div><div><dt>下洗風速</dt><dd><b data-v="wash"></b> m/s</dd></div><div><dt>葉尖速度</dt><dd><b data-v="tip"></b> m/s</dd></div><div><dt>傘面積水</dt><dd><b data-v="water"></b> g</dd></div><div><dt>紫外線</dt><dd><b data-v="uv"></b> 級</dd></div><div><dt>氣溫</dt><dd><b data-v="temp"></b> °C</dd></div><div><dt>電量</dt><dd><b data-v="bat2"></b></dd></div></dl>
+    <h3>下視鏡頭</h3><canvas id="c-eye"></canvas>
+    <h3>街區定位</h3><canvas id="c-map"></canvas>
+    <h3>飛行紀錄</h3><ol id="log"></ol>
+    <p class="note">懸停功率依動量理論 P = T<sup>1.5</sup> ÷ √(2ρA) ÷ 效率 計算，機體 1.4 kg、電池 90 Wh 為概念設定值。電量消耗以 12 倍速播放。</p>
+  </section>
+
+  <section class="pane" id="p-ctrl" hidden>
+    <h2>自由操控</h2>
+    <h3>天氣</h3>
+    <div class="chips"><button data-wx="sun">大晴天</button><button data-wx="rain">下雨</button><button data-wx="storm">雷雨強風</button><button data-wx="dusk">黃昏</button><button data-wx="night">雨夜</button></div>
+    <label>雨量<output id="o-rain"></output><input id="r-rain" type="range" min="0" max="80" step="1"></label>
+    <label>風速<output id="o-wind"></output><input id="r-wind" type="range" min="0" max="20" step=".5"></label>
+    <label>風向<output id="o-dir"></output><input id="r-dir" type="range" min="0" max="359" step="1"></label>
+    <label>時間<output id="o-hour"></output><input id="r-hour" type="range" min="5" max="22" step=".25"></label>
+    <label>雲量<output id="o-cloud"></output><input id="r-cloud" type="range" min="0" max="1" step=".05"></label>
+    <h3>無人機傘</h3>
+    <div class="chips"><button data-m="auto">自動判斷</button><button data-m="up">立即起飛</button><button data-m="down">立即收傘</button></div>
+    <div class="chips"><button id="k-pair">雙人模式</button><button id="k-lamp">環形燈</button><button id="k-sun">遮陽模式</button><button id="k-relay">呼叫接力傘</button></div>
+    <h3>鏡頭與人物</h3>
+    <div class="chips"><button data-cam="all">全景</button><button data-cam="user">跟隨人物</button><button data-cam="drone">特寫傘</button><button data-cam="under">抬頭看傘</button><button id="k-walk">沿路散步</button></div>
+    <h3>看見它的感覺</h3><button id="k-sense">感測透視</button><p class="note">畫出光達掃描、乾燥區、受力箭頭與風的流線。</p>
+    <h3>場景裡可以點</h3>
+    <p>點地面，小雨會自己走過去，過馬路一定走斑馬線、等小綠人；電腦也可以用 W A S D 走。點人物可以聊天，還能派一把共享傘給他。小狗會跳，車會按喇叭，販賣機會掉飲料。交通錐、紙箱、球和飲料罐都能拖著走。</p>
+    <label class="row">畫質<select id="k-q"><option value="high">高</option><option value="low">省電</option></select></label>
+  </section>
+
+  <section class="pane" id="p-lab" hidden>
+    <h2>無人機傘構造</h2><p>點零件看說明，或拖動滑桿慢慢拆開。</p>
+    <label>拆解程度<output id="o-ex"></output><input id="r-ex" type="range" min="0" max="1" step=".01" value="0"></label>
+    <div class="chips"><button id="lab-all">全部拆開</button><button id="lab-shut">組回去</button></div>
+    <div id="part-i" hidden aria-live="polite"><h3 id="part-t"></h3><p id="part-d"></p><button id="part-say">聽解說</button></div>
+    <ol id="parts"></ol>
+  </section>
+
+  <section class="pane" id="p-tour" hidden>
+    <h2>語音導覽</h2><p>預設使用台灣中文語音。裝置沒有台灣語音時，會改用字幕自動播放。</p>
+    <button id="t-all" class="go">全程自動導覽</button><button id="t-dev">只聽設備介紹</button>
+    <label class="row">語音<select id="voice"></select></label><button id="v-test">試聽這個聲音</button>
+    <label>語速<output id="rate-o">1.0 倍</output><input id="rate" type="range" min=".7" max="1.5" step=".1" value="1"></label>
+    <h3>從這一段開始</h3><ol id="toc"></ol>
+  </section>
+</main>
+
+<nav id="tabs" aria-label="功能面板"><button data-p="scene">情境</button><button data-p="dash">儀表</button><button data-p="ctrl">操控</button><button data-p="lab">構造</button><button data-p="tour">導覽</button></nav>
+
+<script>if(location.protocol==='file:')document.querySelector('#load p').textContent='瀏覽器不允許直接開啟檔案載入 3D 模組。請上傳到 GitHub Pages，或用本機伺服器開啟（做法見 README.md）。'</script>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/tone.js" defer></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
